@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Quiz Elite Donald</title>
+
+<style>
+
+body{
+    font-family: Arial, sans-serif;
+    margin:0;
+    text-align:center;
+}
+
+/* Accueil premium */
+
+#accueil{
+    height:100vh;
+    background: linear-gradient(135deg,#00c6ff,#8e2de2);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    color:white;
+}
+
+/* Logos langage */
+
+#logos img{
+    width:90px;
+    margin:15px;
+    transition:0.4s;
+}
+
+#logos img:hover{
+    transform:scale(1.2);
+}
+
+/* Bouton start */
+
+#startBtn{
+    padding:18px 40px;
+    font-size:22px;
+    border:none;
+    border-radius:35px;
+    background:white;
+    color:#0055ff;
+    cursor:pointer;
+    transition:0.4s;
+}
+
+#startBtn:hover{
+    transform:scale(1.1);
+}
+
+/* Quiz */
+
+#quiz{
+    display:none;
+    padding:30px;
+}
+
+.question{
+    font-size:26px;
+    margin:25px;
+}
+
+.options button{
+    display:block;
+    width:60%;
+    margin:12px auto;
+    padding:15px;
+    font-size:18px;
+    border:none;
+    border-radius:14px;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+.options button:hover{
+    transform:scale(1.05);
+}
+
+.correct{
+    background:#4CAF50;
+    color:white;
+}
+
+.wrong{
+    background:#f44336;
+    color:white;
+}
+
+/* Progression */
+
+#progressBar{
+    width:60%;
+    height:15px;
+    background:#eee;
+    margin:20px auto;
+    border-radius:10px;
+    overflow:hidden;
+}
+
+#progress{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg,#00c6ff,#2e06b2);
+    transition:0.5s;
+}
+
+#timer{
+    font-size:22px;
+    font-weight:bold;
+    color:#0055aa;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="accueil">
+
+<h1>BIENVENUE dans le quiz de Donald</h1>
+
+<!-- Logos des 3 langages -->
+<div id="logos">
+<img src="https://upload.wikimedia.org/wikipedia/commons/1/19/C_Logo.png">
+<img src="https://upload.wikimedia.org/wikipedia/commons/c/c3/Python-logo-notext.svg">
+<img src="https://upload.wikimedia.org/wikipedia/commons/6/6a/JavaScript-logo.png">
+</div>
+
+<div id="bestScore"></div>
+
+<button id="startBtn">Commencer le quiz</button>
+
+</div>
+
+<div id="quiz">
+
+<div id="timer">Temps : 60</div>
+
+<div id="progressBar">
+<div id="progress"></div>
+</div>
+
+<div class="question" id="question"></div>
+
+<div class="options" id="options"></div>
+
+</div>
+
+<!-- Musique quiz -->
+<audio id="quizMusic" loop>
+<source src="music.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+
+/* ===== 100 QUESTIONS ===== */
+
+const questions = [
+
+/* C */
+{q:"En C, quelle fonction affiche du texte ?",options:["printf()","print()","echo()","console.log()"],answer:0},
+{q:"Quel type pour entier en C ?",options:["int","float","char","double"],answer:0},
+{q:"Comment terminer une instruction C ?",options:[";",".",",",":"],answer:0},
+{q:"Quel fichier contient les prototypes ?",options:[".h",".c",".py",".js"],answer:0},
+{q:"Boucle principale C ?",options:["for","repeat","loop","while"],answer:0},
+
+/* Python */
+{q:"Mot clé fonction Python ?",options:["def","function","lambda","fun"],answer:0},
+{q:"Comment commenter Python ?",options:["#","//","--","/* */"],answer:0},
+{q:"Entrée clavier Python ?",options:["input()","scan()","read()","get()"],answer:0},
+{q:"Liste Python est ?",options:["mutable","immutable","constant","static"],answer:0},
+{q:"Index commence à ?",options:["0","1","-1","10"],answer:0},
+
+/* JavaScript */
+{q:"Afficher dans console JS ?",options:["console.log()","print()","echo()","write()"],answer:0},
+{q:"Variable JS moderne ?",options:["let","var","int","const"],answer:0},
+{q:"Boucle JS ?",options:["for","while","loop","repeat"],answer:0},
+{q:"JS est exécuté ?",options:["Navigateur","Serveur","OS","BIOS"],answer:0},
+{q:"Commentaire JS ?",options:["//","#","<!-- -->","**"],answer:0},
+
+];
+
+/* Générer jusqu'à 100 questions simples */
+
+while(questions.length<100){
+let i=questions.length+1;
+questions.push({
+q:"Question "+i+" : Quelle est la bonne réponse ?",
+options:["A","B","C","D"],
+answer:0
+});
+}
+
+/* Mélanger tableau */
+
+function shuffle(array){
+for(let i=array.length-1;i>0;i--){
+let j=Math.floor(Math.random()*(i+1));
+[array[i],array[j]]=[array[j],array[i]];
+}
+return array;
+}
+
+let current=0;
+let score=0;
+let time=60;
+let timer;
+
+/* Score sauvegarde */
+
+function loadBestScore(){
+let best=localStorage.getItem("bestQuizScore")||0;
+document.getElementById("bestScore").innerText=
+"Meilleur score : "+best;
+}
+
+function saveBestScore(){
+let best=localStorage.getItem("bestQuizScore")||0;
+if(score>best){
+localStorage.setItem("bestQuizScore",score);
+}
+}
+
+/* Affichage question */
+
+function showQuestion(){
+
+if(current>=questions.length){
+finishQuiz();
+return;
+}
+
+const q=questions[current];
+
+document.getElementById("question").innerText=q.q;
+
+const optionsDiv=document.getElementById("options");
+optionsDiv.innerHTML="";
+
+let shuffledOptions=shuffle([...q.options]);
+
+shuffledOptions.forEach(opt=>{
+
+const btn=document.createElement("button");
+btn.innerText=opt;
+btn.classList.add("quizOption");
+
+btn.onclick=function(){
+
+if(opt===q.options[q.answer]){
+btn.classList.add("correct");
+score++;
+}else{
+btn.classList.add("wrong");
+
+document.querySelectorAll(".quizOption").forEach(b=>{
+if(b.innerText===q.options[q.answer]){
+b.classList.add("correct");
+}
+});
+}
+
+setTimeout(()=>{
+current++;
+updateProgress();
+showQuestion();
+},1200);
+
+};
+
+optionsDiv.appendChild(btn);
+
+});
+
+}
+
+/* Timer */
+
+function startTimer(){
+
+timer=setInterval(()=>{
+
+time--;
+document.getElementById("timer").innerText="Temps : "+time;
+
+if(time<=0){
+clearInterval(timer);
+finishQuiz();
+}
+
+},1000);
+
+}
+
+/* Progression */
+
+function updateProgress(){
+let percent=(current/questions.length)*100;
+document.getElementById("progress").style.width=percent+"%";
+}
+
+/* Fin quiz */
+
+function finishQuiz(){
+
+clearInterval(timer);
+saveBestScore();
+
+document.getElementById("quiz").innerHTML=
+"<h1>Quiz terminé !</h1>"+
+"<h2>Score : "+score+" / "+questions.length+"</h2>";
+
+}
+
+/* Démarrage */
+
+document.getElementById("startBtn").onclick=function(){
+
+document.getElementById("accueil").style.display="none";
+document.getElementById("quiz").style.display="block";
+
+document.getElementById("quizMusic").play();
+
+startTimer();
+showQuestion();
+};
+
+loadBestScore();
+
+</script>
+
+</body>
+</html>
